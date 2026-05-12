@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>幼兒園跨世代溝通分析</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root { --primary: #4f46e5; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Microsoft JhengHei", sans-serif;
+            background: #f1f5f9;
+            overscroll-behavior: none;
+            -webkit-font-smoothing: antialiased;
+        }
+        
+        .hw-accel {
+            transform: translate3d(0,0,0);
+            backface-visibility: hidden;
+            perspective: 1000px;
+            will-change: transform, opacity;
+        }
+
+        .glass-card { 
+            background: #ffffff; 
+            border-radius: 24px; 
+            box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04);
+        }
+
+        /* 內容切換過渡：解決殘影的關鍵 */
+        .content-transition {
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+        .content-hidden {
+            opacity: 0;
+            transform: scale(0.98);
+        }
+
+        .option-btn { 
+            -webkit-tap-highlight-color: transparent;
+            transition: all 0.15s ease;
+        }
+        .option-btn:active { 
+            background-color: #eef2ff;
+            transform: scale(0.97);
+            border-color: #4f46e5;
+        }
+
+        #quiz-container {
+            min-height: 400px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div id="main-wrapper" class="w-full max-w-md hw-accel">
+        
+        <!-- 開始畫面 -->
+        <div id="start-screen" class="glass-card p-8 text-center space-y-6 hw-accel">
+            <div class="w-20 h-20 bg-indigo-100 rounded-2xl flex items-center justify-center mx-auto mb-4 rotate-3">
+                <i data-lucide="users-2" class="w-10 h-10 text-indigo-600"></i>
+            </div>
+            <h1 class="text-2xl font-black text-slate-800 leading-tight">幼兒園跨世代<br><span class="text-indigo-600 font-extrabold text-3xl">溝通類型檢測</span></h1>
+            <p class="text-slate-500 text-sm leading-relaxed px-4">
+                打破資深與新手間的隱形牆。<br>透過 10 個職場情境，分析您的薩提爾溝通姿態，提供跨世代合作指南。
+            </p>
+            <div class="pt-4">
+                <button onclick="startQuiz()" class="w-full py-4 bg-indigo-600 text-white font-bold rounded-2xl shadow-lg shadow-indigo-200 active:scale-95 transition-transform">
+                    開始分析
+                </button>
+            </div>
+        </div>
+
+        <div id="quiz-screen" class="hidden glass-card p-6 space-y-6 hw-accel">
+            <div class="flex justify-between items-center">
+                <button id="back-btn" onclick="prevQuestion()" class="p-2 -ml-2 text-slate-400 invisible active:text-indigo-600">
+                    <i data-lucide="chevron-left" class="w-6 h-6"></i>
+                </button>
+                <div id="progress-text" class="text-xs font-black text-indigo-600 tracking-tighter">01 / 10</div>
+                <div class="w-10"></div> <!-- 佔位符 -->
+            </div>
+            
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-indigo-500 transition-all duration-500" style="width: 10%"></div>
+            </div>
+
+            <div id="quiz-container" class="content-transition">
+                <h2 id="question-title" class="text-xl font-bold text-slate-800 mb-8 leading-snug">正在準備題目...</h2>
+                <div id="options-container" class="space-y-3">
+                    <!-- 選項將在此動態生成 -->
+                </div>
+            </div>
+        </div>
+
+        <div id="result-screen" class="hidden glass-card p-6 space-y-6 hw-accel">
+            <div class="text-center space-y-1">
+                <p class="text-xs font-bold text-slate-400 tracking-widest uppercase">您的主要溝通型態</p>
+                <h2 id="top-type-name" class="text-3xl font-black text-indigo-600">一致型</h2>
+            </div>
+
+            <div class="bg-slate-50 rounded-3xl p-2 flex items-center justify-center">
+                <canvas id="radarChart" width="320" height="320"></canvas>
+            </div>
+
+            <!-- 跨世代建議區 -->
+            <div class="space-y-4">
+                <div class="bg-indigo-50 p-5 rounded-2xl border border-indigo-100">
+                    <h3 class="font-bold text-indigo-900 flex items-center gap-2 mb-2">
+                        <i data-lucide="refresh-ccw" class="w-5 h-5"></i> 跨世代溝通挑戰
+                    </h3>
+                    <p id="challenge-content" class="text-sm text-indigo-800 leading-relaxed opacity-90"></p>
+                </div>
+
+                <div class="bg-emerald-50 p-5 rounded-2xl border border-emerald-100">
+                    <h3 class="font-bold text-emerald-900 flex items-center gap-2 mb-2">
+                        <i data-lucide="sparkles" class="w-5 h-5"></i> 跨世代合作建議
+                    </h3>
+                    <p id="advice-content" class="text-sm text-emerald-800 leading-relaxed opacity-90"></p>
+                </div>
+            </div>
+
+            <button onclick="location.reload()" class="w-full py-4 text-slate-400 font-bold hover:text-indigo-600 transition-colors">
+                重新測試
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            {
+                q: "當園所推行新的電子聯絡簿系統，前輩教師表示「手寫才有溫度」時，你傾向？",
+                options: [
+                    { text: "附和前輩，表示手寫確實比較好，儘管自己覺得數位化更方便。", t: "P" },
+                    { text: "直言前輩不願學習新科技，會拖累園所進度。", t: "B" },
+                    { text: "列出數位系統在資料存檔與分析上的 5 大效率指標。", t: "C" },
+                    { text: "開玩笑說：那改用飛鴿傳書更有溫度喔！", t: "D" },
+                    { text: "肯認前輩的用心，同時分享數位系統能釋放更多陪孩子的時間，提議試行。", t: "L" }
+                ]
+            },
+            {
+                q: "新手教師在會議中提出一個前衛但未經實驗的教學方案時，資深者的你？",
+                options: [
+                    { text: "雖然擔心失敗，但為了不打擊新人的熱情，會點頭說好。", t: "P" },
+                    { text: "批評年輕人只會天馬行空，不懂現場實務的辛苦。", t: "B" },
+                    { text: "要求對方先提交 20 頁的風險評估報告與學術引用。", t: "C" },
+                    { text: "聊起自己剛實習時的趣事，把話題帶開。", t: "D" },
+                    { text: "表達對創意的欣賞，並分享過去類似經驗中的風險，一起修正方案。", t: "L" }
+                ]
+            },
+            {
+                q: "在午休時間，不同世代的同事對「滑手機休息」或「聚在一起聊天」有異議時？",
+                options: [
+                    { text: "強迫自己加入聊天，即便自己很想安靜休息。", t: "P" },
+                    { text: "指責對方不合群，或是指責對方太吵干擾安寧。", t: "B" },
+                    { text: "根據勞工生理研究，午休前 15 分鐘應處於低刺激狀態。", t: "C" },
+                    { text: "分享最近看到的爆笑短影音，不理會氣氛。", t: "D" },
+                    { text: "表達每個人充電方式不同，協調出安靜區與交誼空間。", t: "L" }
+                ]
+            },
+            {
+                q: "面對園長交代的一項跨世代合作計畫，你最擔心的事？",
+                options: [
+                    { text: "擔心自己表現不好，讓合作夥伴嫌棄。", t: "P" },
+                    { text: "擔心對方太懶散或太古板，會害自己多做很多事。", t: "B" },
+                    { text: "擔心溝通成本過高，導致專案的投資報酬率下降。", t: "C" },
+                    { text: "擔心過程太嚴肅，希望可以多辦幾次聚餐就好。", t: "D" },
+                    { text: "期待不同觀點的火花，雖然知道溝通會需要耐心。", t: "L" }
+                ]
+            },
+            {
+                q: "當家長質疑年輕老師「太年輕沒經驗」時，資深老師的你會？",
+                options: [
+                    { text: "代替年輕老師向家長道歉，說我們會多輔導她。", t: "P" },
+                    { text: "當眾糾正年輕老師的錯誤，以此向家長展現專業度。", t: "B" },
+                    { text: "向家長出示該名老師的合格證書與學歷背景。", t: "C" },
+                    { text: "稱讚家長的衣服很好看，試圖轉移焦點。", t: "D" },
+                    { text: "支持夥伴的專業，同時以自身經驗做後盾，共同回應家長。", t: "L" }
+                ]
+            },
+            {
+                q: "關於「加班」的看法，當代溝顯現時？",
+                options: [
+                    { text: "即便沒事也留下來陪前輩加班，怕被說不認真。", t: "P" },
+                    { text: "抱怨年輕人不負責，或是抱怨前輩效率差才要加班。", t: "B" },
+                    { text: "分析工時與教學產出，結論是超時工作會降低品質。", t: "C" },
+                    { text: "問大家晚餐要訂哪一家的外送便當。", t: "D" },
+                    { text: "明確討論工作量分配，尋求更有效率的協作模式。", t: "L" }
+                ]
+            },
+            {
+                q: "教室佈置風格分歧：一派主張傳統繽紛，一派主張極簡莫蘭迪？",
+                options: [
+                    { text: "沒關係，你們決定，我來負責動手做就好。", t: "P" },
+                    { text: "堅持自己的美感才是正確的，另一種風格會毀了教室。", t: "B" },
+                    { text: "參考兒童發展心理學，分析色彩對神經系統的影響。", t: "C" },
+                    { text: "說：只要孩子不哭，貼什麼顏色都可以啦！", t: "D" },
+                    { text: "提議分區設計，或者融合兩種風格，並討論對孩子的教育意涵。", t: "L" }
+                ]
+            },
+            {
+                q: "當你需要教導年長的前輩使用新教具或軟體時？",
+                options: [
+                    { text: "非常有禮貌（甚至卑微），怕對方覺得你在教訓他。", t: "P" },
+                    { text: "內心覺得對方很煩，語氣充滿不耐煩。", t: "B" },
+                    { text: "直接給他操作手冊，讓他自己按照步驟 1, 2, 3 執行。", t: "C" },
+                    { text: "一邊教一邊聊最近的八卦，分散對方的焦慮感。", t: "D" },
+                    { text: "肯定對方的既有經驗，並耐心協助他跨越數位障礙。", t: "L" }
+                ]
+            },
+            {
+                q: "對於園所傳統的「敬老尊賢」或「學長姊制度」看法？",
+                options: [
+                    { text: "完全遵守，不敢有任何質疑。", t: "P" },
+                    { text: "認為這是一種情緒勒索，應全面廢除。", t: "B" },
+                    { text: "這是一種組織層級結構，有助於減少決策混亂。", t: "C" },
+                    { text: "反正只要跟我關係好，什麼制度都沒差。", t: "D" },
+                    { text: "尊重前輩的傳承，但也提倡建立更平等、對事的溝通管道。", t: "L" }
+                ]
+            },
+            {
+                q: "當跨世代團隊成功解決了一個親師衝突？",
+                options: [
+                    { text: "都是前輩/後輩的功勞，我只是跑腿的。", t: "P" },
+                    { text: "要不是我有參與，這件事絕對辦不成。", t: "B" },
+                    { text: "衝突解決後，滿意度回升至 85%，符合預期。", t: "C" },
+                    { text: "太棒了！今晚去唱歌慶祝吧！", t: "D" },
+                    { text: "肯定每個世代發揮的特點，感受到團隊合作的力量。", t: "L" }
+                ]
+            }
+        ];
+
+        let currentQuestion = 0;
+        let scores = { P: 0, B: 0, C: 0, D: 0, L: 0 };
+        let answerHistory = [];
+
+        window.onload = () => {
+            lucide.createIcons();
+        };
+
+        function startQuiz() {
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('quiz-screen').classList.remove('hidden');
+            renderQuestion();
+        }
+
+        async function renderQuestion() {
+            const container = document.getElementById('quiz-container');
+            
+            // 1. 先啟動淡出，防止殘影
+            container.classList.add('content-hidden');
+            
+            // 等待動畫過半
+            await new Promise(r => setTimeout(r, 180));
+
+            const q = questions[currentQuestion];
+            document.getElementById('progress-text').innerText = `${String(currentQuestion + 1).padStart(2, '0')} / ${questions.length}`;
+            document.getElementById('progress-bar').style.width = `${((currentQuestion + 1) / questions.length) * 100}%`;
+            document.getElementById('question-title').innerText = q.q;
+
+            const backBtn = document.getElementById('back-btn');
+            currentQuestion > 0 ? backBtn.classList.remove('invisible') : backBtn.classList.add('invisible');
+
+            const optionsContainer = document.getElementById('options-container');
+            optionsContainer.innerHTML = ''; // 徹底清空，防止舊物件殘留
+            
+            q.options.forEach((opt) => {
+                const btn = document.createElement('button');
+                btn.className = "option-btn w-full p-4 text-left border-2 border-slate-100 rounded-2xl text-slate-700 font-medium flex justify-between items-center bg-white";
+                btn.innerHTML = `<span class="flex-1 pr-4">${opt.text}</span><i data-lucide="chevron-right" class="w-4 h-4 text-slate-300"></i>`;
+                btn.onclick = () => handleAnswer(opt.t);
+                optionsContainer.appendChild(btn);
+            });
+            
+            lucide.createIcons();
+
+            // 2. 顯示內容
+            container.classList.remove('content-hidden');
+        }
+
+        function handleAnswer(type) {
+            scores[type]++;
+            answerHistory.push(type);
+            currentQuestion++;
+
+            if (currentQuestion < questions.length) {
+                renderQuestion();
+            } else {
+                showResult();
+            }
+        }
+
+        function prevQuestion() {
+            if (currentQuestion > 0) {
+                currentQuestion--;
+                const lastType = answerHistory.pop();
+                scores[lastType]--;
+                renderQuestion();
+            }
+        }
+
+        const typeInfo = {
+            P: {
+                name: "討好型",
+                challenge: "在面對資深前輩時，容易過度委屈自己以求和諧，導致創新的想法無法被聽見；面對後輩時，則可能因不想當『壞人』而導致管理鬆散。",
+                advice: "【新世代建議】學習『專業拒絕』，你的觀點能為園所帶來活力，誠實表達並不等於不敬。【資深者建議】溫暖是優點，但適時的專業堅持能讓後輩更有安全感。"
+            },
+            B: {
+                name: "指責型",
+                challenge: "資深者容易陷入『我以前...』的經驗陷阱，否定新人的價值；新世代則容易指責前輩『思想僵化』。這種姿態最容易引發嚴重的世代衝突。",
+                advice: "嘗試將『你為什麼不...』改為『我觀察到...我希望...』。資深者請練習欣賞新人的科技敏銳度，新人請練習肯認前輩處理人際衝突的豐富經驗。"
+            },
+            C: {
+                name: "超理智型",
+                challenge: "用大量的理論、法規或數據來避開情感連結。在跨世代溝通中，這會讓人覺得你冷漠且不近人情，無法建立信任感。",
+                advice: "幼兒教育是充滿溫度的行業。在分享邏輯之前，試著先說出對方的辛苦。練習在專業會議中加入一點感性的『故事』，能讓不同年齡的同事更容易接納你的建議。"
+            },
+            D: {
+                name: "打岔型",
+                challenge: "遇到嚴肅的跨世代衝突時，習慣用玩笑或無關話題帶過。這會讓想認真討論的同事（不分年齡）感到挫折，覺得問題沒被解決。",
+                advice: "幽默是很好的潤滑劑，但請在解決問題『之後』再使用。練習在跨世代溝通中保持 5 分鐘的全然專注，對方會感受到你對這份合作的尊重。"
+            },
+            L: {
+                name: "一致型",
+                challenge: "你是園所中的『世代翻譯官』。能同理資深者的不安，也能理解新世代的渴望，並在兩者之間建立真實的連結。",
+                advice: "繼續保持言行一致。你可以發揮影響力，主動發起『導師制度』或『反向導師制（新人教前輩科技）』，讓園所成為真正的跨世代學習型組織。"
+            }
+        };
+
+        function showResult() {
+            document.getElementById('quiz-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+
+            const sorted = Object.entries(scores).sort((a,b) => b[1] - a[1]);
+            const topType = sorted[0][0];
+            
+            document.getElementById('top-type-name').innerText = typeInfo[topType].name;
+            document.getElementById('challenge-content').innerText = typeInfo[topType].challenge;
+            document.getElementById('advice-content').innerText = typeInfo[topType].advice;
+
+            setTimeout(renderChart, 100);
+            lucide.createIcons();
+        }
+
+        function renderChart() {
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['討好', '指責', '超理智', '打岔', '一致'],
+                    datasets: [{
+                        data: [scores.P, scores.B, scores.C, scores.D, scores.L],
+                        backgroundColor: 'rgba(79, 70, 229, 0.2)',
+                        borderColor: 'rgb(79, 70, 229)',
+                        borderWidth: 3,
+                        pointBackgroundColor: 'rgb(79, 70, 229)',
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: Math.max(...Object.values(scores)) + 1,
+                            ticks: { display: false, stepSize: 1 },
+                            grid: { color: '#e2e8f0' },
+                            angleLines: { color: '#e2e8f0' },
+                            pointLabels: { 
+                                font: { size: 14, weight: 'bold' },
+                                color: '#475569'
+                            }
+                        }
+                    },
+                    plugins: { legend: { display: false } },
+                    animation: { duration: 1500, easing: 'easeOutElastic' }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
